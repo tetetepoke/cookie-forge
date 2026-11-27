@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14110f">
+<title>COOKIE FORGE — 画像から2ピースクッキー型</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23d9a35b'/%3E%3Ccircle cx='24' cy='26' r='4' fill='%2314110f'/%3E%3Ccircle cx='40' cy='36' r='4' fill='%2314110f'/%3E%3Ccircle cx='28' cy='42' r='3' fill='%2314110f'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script>
+  // --- boot guard: shows any startup error on screen (previous version silently failed) ---
+  window.CF_BOOT = { t0: Date.now(), errors: [] };
+  function cfFatal(msg) {
+    window.CF_BOOT.errors.push(msg);
+    var el = document.getElementById('fatal');
+    if (el) { el.hidden = false; el.querySelector('.fatal-msg').textContent = window.CF_BOOT.errors.join('\n'); }
+  }
+  window.addEventListener('error', function (e) {
+    var m = (e.message || 'スクリプトエラー') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '');
+    if (e.target && e.target !== window && (e.target.src || e.target.href)) m = '読み込み失敗: ' + (e.target.src || e.target.href);
+    cfFatal(m);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) { cfFatal('処理エラー: ' + (e.reason && e.reason.message || e.reason)); });
+</script>
+<script src="vendor/clipper.js"></script>
+<script src="vendor/earcut.min.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/trace.js"></script>
+<script src="js/stl.js"></script>
+<script type="module" src="js/app.js"></script>
+<script>
+  setTimeout(function () {
+    if (!window.CF_APP_STARTED) cfFatal('アプリ本体（js/app.js）が起動しませんでした。ページを再読み込みしてください。iOS 15以前のSafariは非対応の可能性があります。');
+  }, 9000);
+</script>
+</head>
+<body>
+<div id="fatal" class="fatal" hidden>
+  <strong>エラーが発生しました</strong>
+  <pre class="fatal-msg"></pre>
+  <button type="button" onclick="location.reload()">再読み込み</button>
+  <button type="button" onclick="document.getElementById('fatal').hidden=true">閉じる</button>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo-mark" aria-hidden="true"></div>
+    <div>
+      <h1>COOKIE FORGE</h1>
+      <p class="tagline">画像から、2ピースのクッキー型を。</p>
+    </div>
+  </div>
+  <ol class="steps" id="steps">
+    <li data-step="image">IMAGE</li>
+    <li data-step="trace">TRACE</li>
+    <li data-step="design">DESIGN</li>
+    <li data-step="preview">PREVIEW</li>
+    <li data-step="export">EXPORT</li>
+  </ol>
+  <div class="boot" id="bootPill"><span class="dot"></span><span class="txt">起動中…</span></div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: image + trace -->
+  <section class="col col-left">
+    <div class="card">
+      <div class="card-h"><span class="num">01</span><h2>画像</h2></div>
+      <label class="drop" id="drop">
+        <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.webp,.svg,image/png,image/jpeg,image/webp,image/svg+xml">
+        <span class="drop-main">画像を選択 / ドロップ</span>
+        <span class="drop-sub">PNG・JPEG・WebP・SVG（画像は端末内でのみ処理され、送信されません）</span>
+      </label>
+      <div class="samples" id="samples"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><span class="num">02</span><h2>輪郭抽出</h2>
+        <div class="seg small" id="traceView">
+          <button type="button" data-v="result" class="on">抽出結果</button>
+          <button type="button" data-v="source">元画像</button>
+        </div>
+      </div>
+      <div class="trace-wrap" id="traceWrap">
+        <canvas id="traceCanvas" width="10" height="10"></canvas>
+        <div class="trace-empty" id="traceEmpty">画像を読み込むと、ここに<br>外周（金）と模様（青緑）が表示されます</div>
+      </div>
+      <div class="legend"><span class="lg lg-out"></span>外周＝CUTTER <span class="lg lg-pat"></span>模様＝STAMP</div>
+      <div class="tools" id="tools">
+        <button type="button" data-tool="none" class="on" title="編集しない">表示</button>
+        <button type="button" data-tool="patAdd" title="模様の線を追加">模様＋</button>
+        <button type="button" data-tool="patErase" title="不要な線を削除">模様−</button>
+        <button type="button" data-tool="silAdd" title="外形を広げる">外形＋</button>
+        <button type="button" data-tool="silErase" title="外形を削る">外形−</button>
+      </div>
+      <div class="tools tools2">
+        <label class="mini">ブラシ <input type="range" id="brush" min="2" max="40" value="8"></label>
+        <button type="button" id="undoBtn">元に戻す</button>
+        <button type="button" id="clearEdits">編集をクリア</button>
+      </div>
+      <div class="params" id="traceParams">
+        <label class="chk"><input type="checkbox" id="t_removeBg" checked> 背景除去（単色背景を自動で除去）</label>
+        <div class="row"><span>背景の許容差</span><input type="range" id="t_bgTol" min="5" max="120" value="40"><output></output></div>
+        <div class="row"><span>二値化しきい値</span><input type="range" id="t_threshold" min="10" max="245" value="110"><output></output></div>
+        <div class="row"><span>ノイズ除去 (mm²)</span><input type="range" id="t_noise" min="0" max="10" step="0.2" value="1"><output></output></div>
+        <div class="row"><span>スムージング</span><input type="range" id="t_smooth" min="0" max="8" value="2"><output></output></div>
+        <div class="row"><span>外周線の除外幅 (mm)</span><input type="range" id="t_edge" min="0" max="5" step="0.1" value="1.5"><output></output></div>
+        <label class="chk"><input type="checkbox" id="t_invertInk"> 明るい部分を模様にする（暗い背景のイラスト向け）</label>
+        <div class="row"><span>解析解像度</span>
+          <select id="t_res"><option value="400">軽量 400px</option><option value="600" selected>標準 600px</option><option value="900">高精細 900px</option></select>
+        </div>
+      </div>
+      <div class="trace-status" id="traceStatus">—</div>
+      <button type="button" class="btn primary wide" id="genBtnLeft" disabled>この抽出結果で3D生成</button>
+    </div>
+  </section>
+
+  <!-- CENTER: 3D preview -->
+  <section class="col col-center">
+    <div class="viewer card" id="viewerCard">
+      <div class="viewer-top">
+        <div class="seg" id="modeSeg">
+          <button type="button" data-m="cutter">CUTTER</button>
+          <button type="button" data-m="stamp">STAMP</button>
+          <button type="button" data-m="assembled" class="on">組み合わせ</button>
+          <button type="button" data-m="exploded">分解</button>
+          <button type="button" data-m="cookie">完成クッキー</button>
+        </div>
+      </div>
+      <div class="viewport" id="viewport">
+        <div class="vp-empty" id="vpEmpty">
+          <div class="vp-mark"></div>
+          <p>画像を読み込んで「3D生成」を押すと<br>ここに型が表示されます</p>
+        </div>
+        <div class="dims" id="dims"></div>
+        <div class="mode-note" id="modeNote"></div>
+        <div class="progress" id="progress" hidden>
+          <div class="p-label" id="pLabel">生成中…</div>
+          <div class="p-bar"><i id="pBar"></i></div>
+          <button type="button" class="btn ghost small" id="cancelBtn">中止</button>
+        </div>
+      </div>
+      <div class="viewer-bottom">
+        <div class="seg small" id="viewSeg">
+          <button type="button" data-view="front">正面</button>
+          <button type="button" data-view="top">上面</button>
+          <button type="button" data-view="side">側面</button>
+          <button type="button" data-view="iso" class="on">斜め</button>
+        </div>
+        <label class="chk small"><input type="checkbox" id="showDims" checked> 寸法</label>
+      </div>
+    </div>
+    <div class="card checks" id="checkCard">
+      <div class="card-h"><span class="num">✓</span><h2>形状チェック</h2></div>
+      <div id="checkSummary" class="check-summary muted">未生成</div>
+    </div>
+  </section>
+
+  <!-- RIGHT: params + export -->
+  <section class="col col-right">
+    <div class="card">
+      <div class="card-h"><span class="num">03</span><h2>設計パラメーター</h2><button type="button" class="link" id="resetParams">初期値に戻す</button></div>
+      <div class="pgrid" id="paramGrid"></div>
+      <label class="chk"><input type="checkbox" id="aspectLock" checked> 縦横比を固定</label>
+      <div class="row"><span>持ち手の形</span>
+        <select id="handleStyle">
+          <option value="dome">台形（サポート不要・推奨）</option>
+          <option value="knob">中央ノブ（要サポート）</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="invertPattern"> 模様を凹にする（凹凸反転）</label>
+      <div class="dirty" id="dirtyNote" hidden>パラメーターが変更されました。再生成してください。</div>
+      <button type="button" class="btn primary wide" id="genBtn" disabled>3D生成</button>
+    </div>
+
+    <div class="card">
+      <div class="card-h"><span class="num">04</span><h2>STL出力</h2></div>
+      <div class="dl">
+        <button type="button" class="btn" id="dlCutter" disabled>cutter.stl</button>
+        <button type="button" class="btn" id="dlStamp" disabled>stamp.stl</button>
+        <button type="button" class="btn primary" id="dlZip" disabled>ZIPで一括</button>
+      </div>
+      <p class="note">STLは造形向き（CUTTER＝フランジ面が下／STAMP＝持ち手面が下、模様は上向き）で出力されます。単位mm。STAMPは押したとき正しい向きになるよう反転済みです。</p>
+      <div id="warnList" class="warn-list"></div>
+    </div>
+
+    <details class="card food" open>
+      <summary><span class="num">!</span><h2>食品接触に関する注意</h2></summary>
+      <ul>
+        <li>一般的なPLA・PETG等のフィラメントで造形しただけでは、<strong>食品用途に安全とはいえません</strong>。本アプリは食品安全性を保証しません。</li>
+        <li>「食品接触適合」をうたう材料でも、ノズル（真鍮ノズルには鉛を含むものがあります）・ホットエンド・ビルドプレート・過去に使った材料の残留による<strong>汚染</strong>の可能性があります。</li>
+        <li>FDM造形品は<strong>積層痕のすき間</strong>に生地や細菌が残りやすく、完全な洗浄が困難です。生地との間にラップを挟む、接触は短時間にするなどの対策をおすすめします。</li>
+        <li>洗浄は中性洗剤とぬるま湯・柔らかいブラシで。<strong>PLAは熱に弱く</strong>（約55℃前後で変形）、食洗機・熱湯・煮沸消毒は不可です。使用後はすぐ洗い、よく乾燥させてください。</li>
+        <li>傷・ひび・欠けが出たら交換してください。食品用コーティングを使う場合は、製品の適合表示と使用条件を確認してください。</li>
+        <li>販売・配布する場合は、食品衛生法（器具・容器包装の規格基準、ポジティブリスト制度）などの法規制をご確認ください。</li>
+      </ul>
+    </details>
+
+    <details class="card diag" id="diagCard">
+      <summary><span class="num">i</span><h2>動作診断</h2></summary>
+      <ul id="diagList"></ul>
+      <p class="note">設定は端末内（localStorage）に保存されます。画像は外部に送信されません。</p>
+    </details>
+  </section>
+</main>
+<footer class="foot">COOKIE FORGE v1.0 — ブラウザ内で完結するクッキー型ジェネレーター / Three.js · Clipper · earcut</footer>
+</body>
+</html>

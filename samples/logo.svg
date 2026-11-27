@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="700" height="460" viewBox="0 0 700 460">
+<rect x="30" y="30" width="640" height="400" rx="80" fill="#f1c27d" stroke="#222" stroke-width="12"/>
+<rect x="70" y="70" width="560" height="320" rx="50" fill="none" stroke="#222" stroke-width="10"/>
+<text x="350" y="255" text-anchor="middle" font-family="Arial Black, Arial, Helvetica, sans-serif" font-weight="900" font-size="128" fill="#222">COOKIE</text>
+<text x="350" y="340" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="56" fill="#222" letter-spacing="10">FORGE</text>
+<path d="M150 125 l10 22 24 2 -18 16 6 24 -22 -13 -22 13 6 -24 -18 -16 24 -2z M550 125 l10 22 24 2 -18 16 6 24 -22 -13 -22 13 6 -24 -18 -16 24 -2z" fill="#222"/>
+</svg>
