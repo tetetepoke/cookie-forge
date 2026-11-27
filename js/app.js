@@ -426,7 +426,8 @@ function initThree() {
   camera = new THREE.PerspectiveCamera(35, 1, 0.5, 3000);
   camera.position.set(110, 120, 150);
   controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.dampingFactor = 0.12;
+  controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.52; // keep camera above the build plate
+   controls.dampingFactor = 0.12;
   controls.addEventListener('change', () => (needsRender = true));
   scene.add(new THREE.HemisphereLight(0xfff4e6, 0x2a221c, 1.15));
   const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(80, 160, 90); scene.add(key);
