@@ -484,7 +484,7 @@ function renderMode() {
     partGroup.add(zUp(meshFrom(res.cutter, okI ? mats.cutter : mats.bad)));
     const s = meshFrom(res.stamp, okI ? mats.stamp : mats.bad);
     const lift = mode === 'exploded' ? H + 18 : (rep.cookieT || 6) + state.params.patternH;
-    s.position.z = lift; partGroup.add(zUp(s));
+    const sg = zUp(s); sg.position.y = lift; partGroup.add(sg); // lift along scene up (y), not mesh z
     note.textContent = mode === 'exploded' ? '使用向き・分解表示' : '使用向き（生地に押した状態）' + (okI ? ' / 干渉なし' : ' / ⚠ 干渉の可能性');
   } else if (mode === 'cookie') {
     partGroup.add(zUp(meshFrom(res.cookie, mats.cookie))); note.textContent = '生地に模様を押したイメージ（厚さ6mm）';
